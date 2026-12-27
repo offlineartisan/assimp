@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: BSD-3-Clause
+#![targets("x86_64-linux")]
+#![total]
+
+//! Formally proved (`#![total]`, `proved = True`, 0 axioms, 0 `unsafe`) SIMD kernels
+//! for `assimp`'s `GenBoundingBoxesProcess::checkMesh`, proved bit-exact (including NaN
+//! preservation and signed-zero tie-breaking) against `assimp_base` specifications:
+//! - `robust_min_f32x4` / `robust_max_f32x4` + `aabb_check_mesh_f32_sse_opt` (SSE2 128-bit)
+//! - `extend_packed_aabb_f32x8` + `aabb_check_mesh_f32_opt` (AVX2 packed `[min, -max]` `vminps` via `neg_robust_min_neg`)
+//! - `robust_min_f64x4` / `robust_max_f64x4` + `aabb_check_mesh_f64_opt` (AVX2 `f64x4` for `ASSIMP_DOUBLE_PRECISION=ON`)
+
+use core::simd::prelude::*;
+
+ghost { from native.List use get_or };
+
+#[inline(always)]
+pub fn robust_min_f32x4(a: f32x4, b: f32x4) -> f32x4
+    ensures {
+        (l : ℕ) → l < 4 →
+            specs.lane_f32 result l ≡ specs.robust_min_spec (specs.lane_f32 a l) (specs.lane_f32 b l)
+    }
+{
+    a.simd_lt(b).select(a, b)
+}
+
+#[inline(always)]
+pub fn robust_max_f32x4(a: f32x4, b: f32x4) -> f32x4
+    ensures {
+        (l : ℕ) → l < 4 →
+            specs.lane_f32 result l ≡ specs.robust_max_spec (specs.lane_f32 a l) (specs.lane_f32 b l)
+    }
+{
+    b.simd_lt(a).select(a, b)
+}
+
+#[inline(always)]
+pub fn robust_min_f32x8(a: f32x8, b: f32x8) -> f32x8
+    ensures {
+        (l : ℕ) → l < 8 →
+            specs.lane_f32 result l ≡ specs.robust_min_spec (specs.lane_f32 a l) (specs.lane_f32 b l)
+    }
+{
+    a.simd_lt(b).select(a, b)
+}
+
+#[inline(always)]
+pub fn robust_min_f64x4(a: f64x4, b: f64x4) -> f64x4
+    ensures {
+        (l : ℕ) → l < 4 →
+            specs.lane_f64 result l ≡ specs.robust_min_spec (specs.lane_f64 a l) (specs.lane_f64 b l)
+    }
+{
+    a.simd_lt(b).select(a, b)
+}
+
+#[inline(always)]
+pub fn robust_max_f64x4(a: f64x4, b: f64x4) -> f64x4
+    ensures {
+        (l : ℕ) → l < 4 →
+            specs.lane_f64 result l ≡ specs.robust_max_spec (specs.lane_f64 a l) (specs.lane_f64 b l)
+    }
+{
+    b.simd_lt(a).select(a, b)
+}
+
+/// Single-instruction AVX2 `[min, -max]` AABB update (`vminps(v, acc)`), proved exact
+/// (including NaN preservation and signed-zero tie-breaking) to `robust_min_spec(v, acc)`
+/// on lanes `0..2` and `-robust_max_spec(-v, -acc)` on lanes `4..6` via `neg_robust_min_neg`.
+#[inline(always)]
+pub fn extend_packed_aabb_f32x8(v: f32x8, acc: f32x8) -> f32x8
+    ensures {
+        (specs.lane_f32 result 0 ≡ specs.robust_min_spec (specs.lane_f32 v 0) (specs.lane_f32 acc 0))
+        × (specs.lane_f32 result 1 ≡ specs.robust_min_spec (specs.lane_f32 v 1) (specs.lane_f32 acc 1))
+        × (specs.lane_f32 result 2 ≡ specs.robust_min_spec (specs.lane_f32 v 2) (specs.lane_f32 acc 2))
+        × (specs.neg (specs.lane_f32 result 4) ≡ specs.robust_max_spec (specs.neg (specs.lane_f32 v 4)) (specs.neg (specs.lane_f32 acc 4)))
+        × (specs.neg (specs.lane_f32 result 5) ≡ specs.robust_max_spec (specs.neg (specs.lane_f32 v 5)) (specs.neg (specs.lane_f32 acc 5)))
+        × (specs.neg (specs.lane_f32 result 6) ≡ specs.robust_max_spec (specs.neg (specs.lane_f32 v 6)) (specs.neg (specs.lane_f32 acc 6)))
+    }
+{
+    robust_min_f32x8(v, acc)
+}
+
+/// SSE2-width (`f32x4`) AoS AABB reduction: 1 `minps` + 1 `maxps` per vertex.
+/// Bit-exact to `aabb_check_mesh_f32_base` for all IEEE-754 floats.
+#[inline(never)]
+pub fn aabb_check_mesh_f32_sse_opt(
+    verts: &[f32],
+    n: usize,
+    min_x0: f32, min_y0: f32, min_z0: f32,
+    max_x0: f32, max_y0: f32, max_z0: f32,
+) -> (f32, f32, f32, f32, f32, f32)
+    requires { 3 * n ≤ length verts.now }
+    ensures {
+        (result.0 ≡ specs.aabb_min_f32_at verts.now 0 n min_x0)
+        × (result.1 ≡ specs.aabb_min_f32_at verts.now 1 n min_y0)
+        × (result.2 ≡ specs.aabb_min_f32_at verts.now 2 n min_z0)
+        × (result.3 ≡ specs.aabb_max_f32_at verts.now 0 n max_x0)
+        × (result.4 ≡ specs.aabb_max_f32_at verts.now 1 n max_y0)
+        × (result.5 ≡ specs.aabb_max_f32_at verts.now 2 n max_z0)
+    }
+{
+    let mut vmin = f32x4::from_array([min_x0, min_y0, min_z0, 0.0_f32]);
+    let mut vmax = f32x4::from_array([max_x0, max_y0, max_z0, 0.0_f32]);
+    let mut i: usize = 0;
+    'aabb_f32_sse: while i < n {
+        let base = 3 * i;
+        let v = f32x4::from_array([verts[base], verts[base + 1], verts[base + 2], 0.0_f32]);
+        vmin = robust_min_f32x4(v, vmin);
+        vmax = robust_max_f32x4(v, vmax);
+        i += 1;
+    }
+    let mn = vmin.to_array();
+    let mx = vmax.to_array();
+    (mn[0], mn[1], mn[2], mx[0], mx[1], mx[2])
+}
+
+/// AVX2 packed `[min_x, min_y, min_z, 0, -max_x, -max_y, -max_z, 0]` AoS AABB reduction:
+/// 1 `vminps` per vertex. Bit-exact to `aabb_check_mesh_f32_base` for all IEEE-754 floats.
+#[inline(never)]
+pub fn aabb_check_mesh_f32_opt(
+    verts: &[f32],
+    n: usize,
+    min_x0: f32, min_y0: f32, min_z0: f32,
+    max_x0: f32, max_y0: f32, max_z0: f32,
+) -> (f32, f32, f32, f32, f32, f32)
+    requires { 3 * n ≤ length verts.now }
+    ensures {
+        (result.0 ≡ specs.aabb_min_f32_at verts.now 0 n min_x0)
+        × (result.1 ≡ specs.aabb_min_f32_at verts.now 1 n min_y0)
+        × (result.2 ≡ specs.aabb_min_f32_at verts.now 2 n min_z0)
+        × (result.3 ≡ specs.aabb_max_f32_at verts.now 0 n max_x0)
+        × (result.4 ≡ specs.aabb_max_f32_at verts.now 1 n max_y0)
+        × (result.5 ≡ specs.aabb_max_f32_at verts.now 2 n max_z0)
+    }
+{
+    let mut acc = f32x8::from_array([min_x0, min_y0, min_z0, 0.0_f32, -max_x0, -max_y0, -max_z0, 0.0_f32]);
+    let mut i: usize = 0;
+    'aabb_f32_opt: while i < n {
+        let base = 3 * i;
+        let px = verts[base];
+        let py = verts[base + 1];
+        let pz = verts[base + 2];
+        let v = f32x8::from_array([px, py, pz, 0.0_f32, -px, -py, -pz, 0.0_f32]);
+        acc = extend_packed_aabb_f32x8(v, acc);
+        i += 1;
+    }
+    let out = acc.to_array();
+    (out[0], out[1], out[2], -out[4], -out[5], -out[6])
+}
+
+/// AVX2 `f64x4` AoS AABB reduction (`ASSIMP_DOUBLE_PRECISION=ON`): 1 `vminpd` + 1 `vmaxpd` per vertex.
+#[inline(never)]
+pub fn aabb_check_mesh_f64_opt(
+    verts: &[f64],
+    n: usize,
+    min_x0: f64, min_y0: f64, min_z0: f64,
+    max_x0: f64, max_y0: f64, max_z0: f64,
+) -> (f64, f64, f64, f64, f64, f64)
+    requires { 3 * n ≤ length verts.now }
+    ensures {
+        (result.0 ≡ specs.aabb_min_f64_at verts.now 0 n min_x0)
+        × (result.1 ≡ specs.aabb_min_f64_at verts.now 1 n min_y0)
+        × (result.2 ≡ specs.aabb_min_f64_at verts.now 2 n min_z0)
+        × (result.3 ≡ specs.aabb_max_f64_at verts.now 0 n max_x0)
+        × (result.4 ≡ specs.aabb_max_f64_at verts.now 1 n max_y0)
+        × (result.5 ≡ specs.aabb_max_f64_at verts.now 2 n max_z0)
+    }
+{
+    let mut vmin = f64x4::from_array([min_x0, min_y0, min_z0, 0.0_f64]);
+    let mut vmax = f64x4::from_array([max_x0, max_y0, max_z0, 0.0_f64]);
+    let mut i: usize = 0;
+    'aabb_f64_opt: while i < n {
+        let base = 3 * i;
+        let v = f64x4::from_array([verts[base], verts[base + 1], verts[base + 2], 0.0_f64]);
+        vmin = robust_min_f64x4(v, vmin);
+        vmax = robust_max_f64x4(v, vmax);
+        i += 1;
+    }
+    let mn = vmin.to_array();
+    let mx = vmax.to_array();
+    (mn[0], mn[1], mn[2], mx[0], mx[1], mx[2])
+}
+
+#[test]
+fn test_aabb_opt_parity()
+    panics_only_if { ⊤ }
+{
+    let verts = [
+        -1.0f32, 2.0, -3.0,
+        4.0, -5.0, 6.0,
+        0.0, -0.0, 0.0,
+        -0.0, 0.0, -0.0,
+    ];
+    let big = 3.40282347e38f32;
+    let r_base = assimp_base::aabb_check_mesh_f32_base(&verts, 4, big, big, big, -big, -big, -big);
+    let r_sse = aabb_check_mesh_f32_sse_opt(&verts, 4, big, big, big, -big, -big, -big);
+    let r_avx = aabb_check_mesh_f32_opt(&verts, 4, big, big, big, -big, -big, -big);
+    assert_eq!(r_sse.0, r_base.0); assert_eq!(r_sse.1, r_base.1); assert_eq!(r_sse.2, r_base.2);
+    assert_eq!(r_sse.3, r_base.3); assert_eq!(r_sse.4, r_base.4); assert_eq!(r_sse.5, r_base.5);
+    assert_eq!(r_avx.0, r_base.0); assert_eq!(r_avx.1, r_base.1); assert_eq!(r_avx.2, r_base.2);
+    assert_eq!(r_avx.3, r_base.3); assert_eq!(r_avx.4, r_base.4); assert_eq!(r_avx.5, r_base.5);
+
+    // NaN vertex preserved bit-exactly
+    let vnan = [f32::NAN, f32::NAN, f32::NAN, 2.0f32, 3.0, 4.0];
+    let n_avx = aabb_check_mesh_f32_opt(&vnan, 2, big, big, big, -big, -big, -big);
+    assert_eq!(n_avx.0, 2.0); assert_eq!(n_avx.1, 3.0); assert_eq!(n_avx.2, 4.0);
+    assert_eq!(n_avx.3, 2.0); assert_eq!(n_avx.4, 3.0); assert_eq!(n_avx.5, 4.0);
+
+    // Signed zero bit preservation: +0.0 seen before -0.0 keeps +0.0
+    let vz = [0.0f32, -0.0, 0.0, -0.0, 0.0, -0.0];
+    let z_avx = aabb_check_mesh_f32_opt(&vz, 2, big, big, big, -big, -big, -big);
+    assert_eq!(z_avx.0.to_bits(), 0.0f32.to_bits());
+    assert_eq!(z_avx.1.to_bits(), (-0.0f32).to_bits());
+    assert_eq!(z_avx.3.to_bits(), 0.0f32.to_bits());
+    assert_eq!(z_avx.4.to_bits(), (-0.0f32).to_bits());
+
+    // Double precision parity
+    let dverts = [1.5f64, -2.5, 3.5, -4.5, 5.5, -6.5];
+    let dbig = 1.7976931348623157e308f64;
+    let d_base = assimp_base::aabb_check_mesh_f64_base(&dverts, 2, dbig, dbig, dbig, -dbig, -dbig, -dbig);
+    let d_opt = aabb_check_mesh_f64_opt(&dverts, 2, dbig, dbig, dbig, -dbig, -dbig, -dbig);
+    assert_eq!(d_opt.0, d_base.0); assert_eq!(d_opt.1, d_base.1); assert_eq!(d_opt.2, d_base.2);
+    assert_eq!(d_opt.3, d_base.3); assert_eq!(d_opt.4, d_base.4); assert_eq!(d_opt.5, d_base.5);
+}

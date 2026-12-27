@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: BSD-3-Clause
+#![targets("x86_64-linux")]
+#![total]
+
+//! Formally proved (`#![total]`, `proved = True`, 0 axioms, 0 `unsafe`) scalar base kernels
+//! modeling `assimp`'s `GenBoundingBoxesProcess::checkMesh` (`aiVector3D` AoS AABB reduction).
+//! Reuses `@rattle_dsp_proofs//dsp_core` specs (`robust_min_spec`, `robust_max_spec`).
+
+#[inline(always)]
+pub fn robust_min32(a: f32, b: f32) -> f32
+    ensures { result ≡ specs.robust_min_spec a b }
+{
+    if a < b { a } else { b }
+}
+
+#[inline(always)]
+pub fn robust_max32(a: f32, b: f32) -> f32
+    ensures { result ≡ specs.robust_max_spec a b }
+{
+    if a > b { a } else { b }
+}
+
+#[inline(always)]
+pub fn robust_min64(a: f64, b: f64) -> f64
+    ensures { result ≡ specs.robust_min_spec a b }
+{
+    if a < b { a } else { b }
+}
+
+#[inline(always)]
+pub fn robust_max64(a: f64, b: f64) -> f64
+    ensures { result ≡ specs.robust_max_spec a b }
+{
+    if a > b { a } else { b }
+}
+
+/// Scalar `f32` AoS AABB min/max reduction matching upstream `checkMesh` (`pos < min ? pos : min`,
+/// `pos > max ? pos : max`). Exact for NaN, signed zero, infinities, empty meshes, and initial bounds.
+#[inline(never)]
+pub fn aabb_check_mesh_f32_base(
+    verts: &[f32],
+    n: usize,
+    min_x0: f32, min_y0: f32, min_z0: f32,
+    max_x0: f32, max_y0: f32, max_z0: f32,
+) -> (f32, f32, f32, f32, f32, f32)
+    requires { 3 * n ≤ length verts.now }
+    ensures {
+        (result.0 ≡ specs.aabb_min_f32_at verts.now 0 n min_x0)
+        × (result.1 ≡ specs.aabb_min_f32_at verts.now 1 n min_y0)
+        × (result.2 ≡ specs.aabb_min_f32_at verts.now 2 n min_z0)
+        × (result.3 ≡ specs.aabb_max_f32_at verts.now 0 n max_x0)
+        × (result.4 ≡ specs.aabb_max_f32_at verts.now 1 n max_y0)
+        × (result.5 ≡ specs.aabb_max_f32_at verts.now 2 n max_z0)
+    }
+{
+    let mut min_x = min_x0;
+    let mut min_y = min_y0;
+    let mut min_z = min_z0;
+    let mut max_x = max_x0;
+    let mut max_y = max_y0;
+    let mut max_z = max_z0;
+    let mut i: usize = 0;
+    'aabb_f32_base: while i < n {
+        let base = 3 * i;
+        let px = verts[base];
+        let py = verts[base + 1];
+        let pz = verts[base + 2];
+        min_x = robust_min32(px, min_x);
+        min_y = robust_min32(py, min_y);
+        min_z = robust_min32(pz, min_z);
+        max_x = robust_max32(px, max_x);
+        max_y = robust_max32(py, max_y);
+        max_z = robust_max32(pz, max_z);
+        i += 1;
+    }
+    (min_x, min_y, min_z, max_x, max_y, max_z)
+}
+
+/// Scalar `f64` AoS AABB min/max reduction (`ASSIMP_DOUBLE_PRECISION=ON`).
+#[inline(never)]
+pub fn aabb_check_mesh_f64_base(
+    verts: &[f64],
+    n: usize,
+    min_x0: f64, min_y0: f64, min_z0: f64,
+    max_x0: f64, max_y0: f64, max_z0: f64,
+) -> (f64, f64, f64, f64, f64, f64)
+    requires { 3 * n ≤ length verts.now }
+    ensures {
+        (result.0 ≡ specs.aabb_min_f64_at verts.now 0 n min_x0)
+        × (result.1 ≡ specs.aabb_min_f64_at verts.now 1 n min_y0)
+        × (result.2 ≡ specs.aabb_min_f64_at verts.now 2 n min_z0)
+        × (result.3 ≡ specs.aabb_max_f64_at verts.now 0 n max_x0)
+        × (result.4 ≡ specs.aabb_max_f64_at verts.now 1 n max_y0)
+        × (result.5 ≡ specs.aabb_max_f64_at verts.now 2 n max_z0)
+    }
+{
+    let mut min_x = min_x0;
+    let mut min_y = min_y0;
+    let mut min_z = min_z0;
+    let mut max_x = max_x0;
+    let mut max_y = max_y0;
+    let mut max_z = max_z0;
+    let mut i: usize = 0;
+    'aabb_f64_base: while i < n {
+        let base = 3 * i;
+        let px = verts[base];
+        let py = verts[base + 1];
+        let pz = verts[base + 2];
+        min_x = robust_min64(px, min_x);
+        min_y = robust_min64(py, min_y);
+        min_z = robust_min64(pz, min_z);
+        max_x = robust_max64(px, max_x);
+        max_y = robust_max64(py, max_y);
+        max_z = robust_max64(pz, max_z);
+        i += 1;
+    }
+    (min_x, min_y, min_z, max_x, max_y, max_z)
+}
+
+#[test]
+fn test_aabb_base_smoke()
+    panics_only_if { ⊤ }
+{
+    let verts = [
+        -1.0f32, 2.0, -3.0,
+        4.0, -5.0, 6.0,
+        0.0, 0.0, 0.0,
+    ];
+    let big = 3.40282347e38f32;
+    let (mnx, mny, mnz, mxx, mxy, mxz) =
+        aabb_check_mesh_f32_base(&verts, 3, big, big, big, -big, -big, -big);
+    assert_eq!(mnx, -1.0);
+    assert_eq!(mny, -5.0);
+    assert_eq!(mnz, -3.0);
+    assert_eq!(mxx, 4.0);
+    assert_eq!(mxy, 2.0);
+    assert_eq!(mxz, 6.0);
+
+    // Empty mesh preserves initial bounds unchanged
+    let (emnx, emny, emnz, emxx, emxy, emxz) =
+        aabb_check_mesh_f32_base(&verts, 0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+    assert_eq!(emnx, 1.0);
+    assert_eq!(emny, 2.0);
+    assert_eq!(emnz, 3.0);
+    assert_eq!(emxx, 4.0);
+    assert_eq!(emxy, 5.0);
+    assert_eq!(emxz, 6.0);
+
+    // NaN vertex is ignored
+    let nan_v = f32::NAN;
+    let vnan = [nan_v, nan_v, nan_v, 2.0, 3.0, 4.0];
+    let (nmnx, nmny, nmnz, nmxx, nmxy, nmxz) =
+        aabb_check_mesh_f32_base(&vnan, 2, big, big, big, -big, -big, -big);
+    assert_eq!(nmnx, 2.0);
+    assert_eq!(nmny, 3.0);
+    assert_eq!(nmnz, 4.0);
+    assert_eq!(nmxx, 2.0);
+    assert_eq!(nmxy, 3.0);
+    assert_eq!(nmxz, 4.0);
+
+    // Double precision smoke
+    let dverts = [1.5f64, -2.5, 3.5, -4.5, 5.5, -6.5];
+    let dbig = 1.7976931348623157e308f64;
+    let (dmnx, dmny, dmnz, dmxx, dmxy, dmxz) =
+        aabb_check_mesh_f64_base(&dverts, 2, dbig, dbig, dbig, -dbig, -dbig, -dbig);
+    assert_eq!(dmnx, -4.5);
+    assert_eq!(dmny, -2.5);
+    assert_eq!(dmnz, -6.5);
+    assert_eq!(dmxx, 1.5);
+    assert_eq!(dmxy, 5.5);
+    assert_eq!(dmxz, 3.5);
+}

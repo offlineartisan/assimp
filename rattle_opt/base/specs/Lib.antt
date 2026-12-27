@@ -1,0 +1,33 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+-- Specifications for assimp GenBoundingBoxesProcess::checkMesh (Regime B).
+-- Re-exports shared IEEE-754 primitives from `@rattle_dsp_proofs//dsp_core` without duplication.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+pub from Rattle.dsp_core.specs.Geom use robust_max_spec, robust_min_spec
+pub from Rattle.dsp_core.specs.Lanes use lane_f32, lane_f64, zero32
+pub from RattleIeee.Float use Float, neg
+from std.List use List
+
+-- Left-to-right AoS vertex reduction matching assimp `checkMesh`:
+--   for i in 0..n: if verts[3*i + axis] < min_acc { min_acc = verts[3*i + axis] }
+-- Exact for ALL IEEE-754 values (finite, +/-0.0 sign bit, +/-inf, NaN payloads).
+abbrev pub aabb_min_f32_at : List Float → ℕ → ℕ → Float → Float
+aabb_min_f32_at _ _ zero acc = acc
+aabb_min_f32_at verts axis (suc k) acc =
+    robust_min_spec (lane_f32 verts (3 * k + axis)) (aabb_min_f32_at verts axis k acc)
+
+abbrev pub aabb_max_f32_at : List Float → ℕ → ℕ → Float → Float
+aabb_max_f32_at _ _ zero acc = acc
+aabb_max_f32_at verts axis (suc k) acc =
+    robust_max_spec (lane_f32 verts (3 * k + axis)) (aabb_max_f32_at verts axis k acc)
+
+-- Double-precision (`ASSIMP_DOUBLE_PRECISION=ON`) AoS vertex reduction.
+abbrev pub aabb_min_f64_at : List Float → ℕ → ℕ → Float → Float
+aabb_min_f64_at _ _ zero acc = acc
+aabb_min_f64_at verts axis (suc k) acc =
+    robust_min_spec (lane_f64 verts (3 * k + axis)) (aabb_min_f64_at verts axis k acc)
+
+abbrev pub aabb_max_f64_at : List Float → ℕ → ℕ → Float → Float
+aabb_max_f64_at _ _ zero acc = acc
+aabb_max_f64_at verts axis (suc k) acc =
+    robust_max_spec (lane_f64 verts (3 * k + axis)) (aabb_max_f64_at verts axis k acc)

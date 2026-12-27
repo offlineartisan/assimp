@@ -1,0 +1,34 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌, ◌≤◌
+from std.Path use ◌≡◌
+from Rattle.assimp_base.crate.given use aabb_check_mesh_f32_base-given, aabb_check_mesh_f64_base-given
+from Rattle.assimp_base.specs use aabb_max_f32_at, aabb_max_f64_at, aabb_min_f32_at, aabb_min_f64_at
+
+abbrev pub aabb_check_mesh_f32_base {𝓁} : aabb_check_mesh_f32_base-given {𝓁, _}
+aabb_check_mesh_f32_base = record {
+    aabb_f32_base = λ now.
+        (now.i ≤ now.n)
+        × (now.min_x ≡ aabb_min_f32_at now.verts.now 0 now.i now.args.min_x0)
+        × (now.min_y ≡ aabb_min_f32_at now.verts.now 1 now.i now.args.min_y0)
+        × (now.min_z ≡ aabb_min_f32_at now.verts.now 2 now.i now.args.min_z0)
+        × (now.max_x ≡ aabb_max_f32_at now.verts.now 0 now.i now.args.max_x0)
+        × (now.max_y ≡ aabb_max_f32_at now.verts.now 1 now.i now.args.max_y0)
+        × (now.max_z ≡ aabb_max_f32_at now.verts.now 2 now.i now.args.max_z0);
+    aabb_f32_base-measure = λ now. now.n - now.i;
+}
+
+abbrev pub aabb_check_mesh_f64_base {𝓁} : aabb_check_mesh_f64_base-given {𝓁, _}
+aabb_check_mesh_f64_base = record {
+    aabb_f64_base = λ now.
+        (now.i ≤ now.n)
+        × (now.min_x ≡ aabb_min_f64_at now.verts.now 0 now.i now.args.min_x0)
+        × (now.min_y ≡ aabb_min_f64_at now.verts.now 1 now.i now.args.min_y0)
+        × (now.min_z ≡ aabb_min_f64_at now.verts.now 2 now.i now.args.min_z0)
+        × (now.max_x ≡ aabb_max_f64_at now.verts.now 0 now.i now.args.max_x0)
+        × (now.max_y ≡ aabb_max_f64_at now.verts.now 1 now.i now.args.max_y0)
+        × (now.max_z ≡ aabb_max_f64_at now.verts.now 2 now.i now.args.max_z0);
+    aabb_f64_base-measure = λ now. now.n - now.i;
+}

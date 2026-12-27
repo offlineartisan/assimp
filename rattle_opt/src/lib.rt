@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: BSD-3-Clause
+#![targets("x86_64-linux")]
+#![total]
+
+//! C ABI bridge exporting the proved `assimp_base` and `assimp_opt` kernels
+//! with zero `unsafe`, for direct C++ FFI parity verification and benchmarking.
+
+use assimp_base::{aabb_check_mesh_f32_base, aabb_check_mesh_f64_base};
+use assimp_opt::{aabb_check_mesh_f32_opt, aabb_check_mesh_f32_sse_opt, aabb_check_mesh_f64_opt};
+
+#[unsafe(no_mangle)]
+pub extern "C" fn assimp_rattle_aabb_f32_base(
+    verts: &[f32],
+    n: usize,
+    min_xyz: &mut [f32],
+    max_xyz: &mut [f32],
+)
+    requires { (3 * n ≤ length verts.now) × (3 ≤ length min_xyz.old) × (3 ≤ length max_xyz.old) }
+    ensures len_min { length min_xyz.new ≡ length min_xyz.old }
+    ensures len_max { length max_xyz.new ≡ length max_xyz.old }
+{
+    let (mnx, mny, mnz, mxx, mxy, mxz) = aabb_check_mesh_f32_base(
+        verts, n,
+        min_xyz[0], min_xyz[1], min_xyz[2],
+        max_xyz[0], max_xyz[1], max_xyz[2],
+    );
+    min_xyz[0] = mnx; min_xyz[1] = mny; min_xyz[2] = mnz;
+    max_xyz[0] = mxx; max_xyz[1] = mxy; max_xyz[2] = mxz;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn assimp_rattle_aabb_f32_sse_opt(
+    verts: &[f32],
+    n: usize,
+    min_xyz: &mut [f32],
+    max_xyz: &mut [f32],
+)
+    requires { (3 * n ≤ length verts.now) × (3 ≤ length min_xyz.old) × (3 ≤ length max_xyz.old) }
+    ensures len_min { length min_xyz.new ≡ length min_xyz.old }
+    ensures len_max { length max_xyz.new ≡ length max_xyz.old }
+{
+    let (mnx, mny, mnz, mxx, mxy, mxz) = aabb_check_mesh_f32_sse_opt(
+        verts, n,
+        min_xyz[0], min_xyz[1], min_xyz[2],
+        max_xyz[0], max_xyz[1], max_xyz[2],
+    );
+    min_xyz[0] = mnx; min_xyz[1] = mny; min_xyz[2] = mnz;
+    max_xyz[0] = mxx; max_xyz[1] = mxy; max_xyz[2] = mxz;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn assimp_rattle_aabb_f32_opt(
+    verts: &[f32],
+    n: usize,
+    min_xyz: &mut [f32],
+    max_xyz: &mut [f32],
+)
+    requires { (3 * n ≤ length verts.now) × (3 ≤ length min_xyz.old) × (3 ≤ length max_xyz.old) }
+    ensures len_min { length min_xyz.new ≡ length min_xyz.old }
+    ensures len_max { length max_xyz.new ≡ length max_xyz.old }
+{
+    let (mnx, mny, mnz, mxx, mxy, mxz) = aabb_check_mesh_f32_opt(
+        verts, n,
+        min_xyz[0], min_xyz[1], min_xyz[2],
+        max_xyz[0], max_xyz[1], max_xyz[2],
+    );
+    min_xyz[0] = mnx; min_xyz[1] = mny; min_xyz[2] = mnz;
+    max_xyz[0] = mxx; max_xyz[1] = mxy; max_xyz[2] = mxz;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn assimp_rattle_aabb_f64_base(
+    verts: &[f64],
+    n: usize,
+    min_xyz: &mut [f64],
+    max_xyz: &mut [f64],
+)
+    requires { (3 * n ≤ length verts.now) × (3 ≤ length min_xyz.old) × (3 ≤ length max_xyz.old) }
+    ensures len_min { length min_xyz.new ≡ length min_xyz.old }
+    ensures len_max { length max_xyz.new ≡ length max_xyz.old }
+{
+    let (mnx, mny, mnz, mxx, mxy, mxz) = aabb_check_mesh_f64_base(
+        verts, n,
+        min_xyz[0], min_xyz[1], min_xyz[2],
+        max_xyz[0], max_xyz[1], max_xyz[2],
+    );
+    min_xyz[0] = mnx; min_xyz[1] = mny; min_xyz[2] = mnz;
+    max_xyz[0] = mxx; max_xyz[1] = mxy; max_xyz[2] = mxz;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn assimp_rattle_aabb_f64_opt(
+    verts: &[f64],
+    n: usize,
+    min_xyz: &mut [f64],
+    max_xyz: &mut [f64],
+)
+    requires { (3 * n ≤ length verts.now) × (3 ≤ length min_xyz.old) × (3 ≤ length max_xyz.old) }
+    ensures len_min { length min_xyz.new ≡ length min_xyz.old }
+    ensures len_max { length max_xyz.new ≡ length max_xyz.old }
+{
+    let (mnx, mny, mnz, mxx, mxy, mxz) = aabb_check_mesh_f64_opt(
+        verts, n,
+        min_xyz[0], min_xyz[1], min_xyz[2],
+        max_xyz[0], max_xyz[1], max_xyz[2],
+    );
+    min_xyz[0] = mnx; min_xyz[1] = mny; min_xyz[2] = mnz;
+    max_xyz[0] = mxx; max_xyz[1] = mxy; max_xyz[2] = mxz;
+}

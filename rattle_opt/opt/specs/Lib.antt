@@ -1,0 +1,6 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+-- Re-export all specifications from `assimp_base` (which re-exports `dsp_core`) — zero duplicates.
+
+pub from Rattle.assimp_base.specs use
+    Float, aabb_max_f32_at, aabb_max_f64_at, aabb_min_f32_at, aabb_min_f64_at,
+    lane_f32, lane_f64, neg, robust_max_spec, robust_min_spec, zero32

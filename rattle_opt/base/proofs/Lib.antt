@@ -1,0 +1,12 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.dsp_core.specs.Lemmas.SimdLanes use elem_lane_f32
+from Rattle.dsp_core.specs.Lemmas.SimdLanes64 use elem_lane_f64
+from Rattle.assimp_base.specs use aabb_max_f32_at, aabb_max_f64_at, aabb_min_f32_at, aabb_min_f64_at
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+pub ruleset default_tactic = (auto, elem_lane_f32, elem_lane_f64)

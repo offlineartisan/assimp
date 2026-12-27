@@ -1,0 +1,91 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌<◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Numbers.Simd use bools
+from Rattle.dsp_core.specs.Lemmas.FloatMinMax use neg_neg_float, neg_robust_min_neg
+from Rattle.dsp_core.specs.Lemmas.SimdLanes use elem_lane_f32, simd_lt, simd_select
+from Rattle.dsp_core.specs.Lemmas.SimdLanes64 use elem_lane_f64, simd_lt64, simd_select64
+use Rattle.assimp_opt.crate.needs
+from Rattle.assimp_opt.specs use
+    aabb_max_f32_at, aabb_max_f64_at, aabb_min_f32_at, aabb_min_f64_at,
+    lane_f32, lane_f64, neg, robust_max_spec, robust_min_spec
+from RattleIeee.Compare use lt as flt
+from native.List use length, length-zip_with
+from std.Bool use cond
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+pub ruleset default_tactic = (auto, elem_lane_f32, elem_lane_f64, neg_neg_float, neg_robust_min_neg)
+
+pub robust_min_f32x4-returns {𝓁} : needs.robust_min_f32x4-returns-goal {𝓁}
+robust_min_f32x4-returns known l lt =
+    let hm = simd_lt known.args.a known.args.b known.simd_lt.result l known.simd_lt.ensures.value omega omega in
+    let hl = ap length known.simd_lt.ensures.value ∙ length-zip_with flt known.args.a known.args.b in
+    let hs = simd_select known.simd_lt.result known.args.a known.args.b known.select.result l known.select.ensures.value (omega hl) omega omega in
+    hs ∙ ap (λ b. cond b (lane_f32 known.args.a l) (lane_f32 known.args.b l)) hm
+
+pub robust_max_f32x4-returns {𝓁} : needs.robust_max_f32x4-returns-goal {𝓁}
+robust_max_f32x4-returns known l lt =
+    let hm = simd_lt known.args.b known.args.a known.simd_lt.result l known.simd_lt.ensures.value omega omega in
+    let hl = ap length known.simd_lt.ensures.value ∙ length-zip_with flt known.args.b known.args.a in
+    let hs = simd_select known.simd_lt.result known.args.a known.args.b known.select.result l known.select.ensures.value (omega hl) omega omega in
+    hs ∙ ap (λ b. cond b (lane_f32 known.args.a l) (lane_f32 known.args.b l)) hm
+
+pub robust_min_f32x8-returns {𝓁} : needs.robust_min_f32x8-returns-goal {𝓁}
+robust_min_f32x8-returns known l lt =
+    let hm = simd_lt known.args.a known.args.b known.simd_lt.result l known.simd_lt.ensures.value omega omega in
+    let hl = ap length known.simd_lt.ensures.value ∙ length-zip_with flt known.args.a known.args.b in
+    let hs = simd_select known.simd_lt.result known.args.a known.args.b known.select.result l known.select.ensures.value (omega hl) omega omega in
+    hs ∙ ap (λ b. cond b (lane_f32 known.args.a l) (lane_f32 known.args.b l)) hm
+
+pub robust_min_f64x4-returns {𝓁} : needs.robust_min_f64x4-returns-goal {𝓁}
+robust_min_f64x4-returns known l lt =
+    let hm = simd_lt64 known.args.a known.args.b known.simd_lt.result l known.simd_lt.ensures.value omega omega in
+    let hl = ap length known.simd_lt.ensures.value ∙ length-zip_with flt known.args.a known.args.b in
+    let hs = simd_select64 known.simd_lt.result known.args.a known.args.b known.select.result l known.select.ensures.value (omega hl) omega omega in
+    hs ∙ ap (λ b. cond b (lane_f64 known.args.a l) (lane_f64 known.args.b l)) hm
+
+pub robust_max_f64x4-returns {𝓁} : needs.robust_max_f64x4-returns-goal {𝓁}
+robust_max_f64x4-returns known l lt =
+    let hm = simd_lt64 known.args.b known.args.a known.simd_lt.result l known.simd_lt.ensures.value omega omega in
+    let hl = ap length known.simd_lt.ensures.value ∙ length-zip_with flt known.args.b known.args.a in
+    let hs = simd_select64 known.simd_lt.result known.args.a known.args.b known.select.result l known.select.ensures.value (omega hl) omega omega in
+    hs ∙ ap (λ b. cond b (lane_f64 known.args.a l) (lane_f64 known.args.b l)) hm
+
+pub extend_packed_aabb_f32x8-returns {𝓁} : needs.extend_packed_aabb_f32x8-returns-goal {𝓁}
+extend_packed_aabb_f32x8-returns known =
+    let h = known.robust_min_f32x8.ensures.value in
+    let v = known.args.v in
+    let a = known.args.acc in
+    let h4 = ap neg (h 4 omega) ∙ ap (λ x. neg (robust_min_spec x (lane_f32 a 4))) (sym (neg_neg_float (lane_f32 v 4))) ∙ ap (λ y. neg (robust_min_spec (neg (neg (lane_f32 v 4))) y)) (sym (neg_neg_float (lane_f32 a 4))) ∙ neg_robust_min_neg (neg (lane_f32 v 4)) (neg (lane_f32 a 4)) in
+    let h5 = ap neg (h 5 omega) ∙ ap (λ x. neg (robust_min_spec x (lane_f32 a 5))) (sym (neg_neg_float (lane_f32 v 5))) ∙ ap (λ y. neg (robust_min_spec (neg (neg (lane_f32 v 5))) y)) (sym (neg_neg_float (lane_f32 a 5))) ∙ neg_robust_min_neg (neg (lane_f32 v 5)) (neg (lane_f32 a 5)) in
+    let h6 = ap neg (h 6 omega) ∙ ap (λ x. neg (robust_min_spec x (lane_f32 a 6))) (sym (neg_neg_float (lane_f32 v 6))) ∙ ap (λ y. neg (robust_min_spec (neg (neg (lane_f32 v 6))) y)) (sym (neg_neg_float (lane_f32 a 6))) ∙ neg_robust_min_neg (neg (lane_f32 v 6)) (neg (lane_f32 a 6)) in
+    (h 0 omega, h 1 omega, h 2 omega, h4, h5, h6)
+
+pub aabb_check_mesh_f32_opt-aabb_f32_opt-preserved {𝓁} : needs.aabb_check_mesh_f32_opt-aabb_f32_opt-preserved-goal {𝓁}
+aabb_check_mesh_f32_opt-aabb_f32_opt-preserved known =
+    let i0 = known.aabb_f32_opt.i in
+    let vs = known.args.verts.now in
+    let inv = known.aabb_f32_opt.invariant in
+    let hsuc : known.i.result ≡ suc i0 = omega in
+    let hv = known.from_array-v.ensures.value in
+    let he = known.extend_packed_aabb_f32x8-acc.ensures.value in
+    let hx = elem_lane_f32 vs known.base.result (3 * i0 + 0) known.element-verts.value omega known.element-verts.is in
+    let hy = elem_lane_f32 vs (known.base.result + 1) (3 * i0 + 1) known.element-verts-2.value omega known.element-verts-2.is in
+    let hz = elem_lane_f32 vs (known.base.result + 2) (3 * i0 + 2) known.element-verts-3.value omega known.element-verts-3.is in
+    let l0 = ap (λ w. lane_f32 w 0) hv in
+    let l1 = ap (λ w. lane_f32 w 1) hv in
+    let l2 = ap (λ w. lane_f32 w 2) hv in
+    let l4 = ap (λ w. neg (lane_f32 w 4)) hv ∙ neg_neg_float known.element-verts.value in
+    let l5 = ap (λ w. neg (lane_f32 w 5)) hv ∙ neg_neg_float known.element-verts-2.value in
+    let l6 = ap (λ w. neg (lane_f32 w 6)) hv ∙ neg_neg_float known.element-verts-3.value in
+    ( omega
+    , grind_qf only (he.0, l0, hx, inv.1) ∙ sym (ap (λ k. aabb_min_f32_at vs 0 k known.args.min_x0) hsuc)
+    , grind_qf only (he.1, l1, hy, inv.2) ∙ sym (ap (λ k. aabb_min_f32_at vs 1 k known.args.min_y0) hsuc)
+    , grind_qf only (he.2, l2, hz, inv.3) ∙ sym (ap (λ k. aabb_min_f32_at vs 2 k known.args.min_z0) hsuc)
+    , grind_qf only (he.3, l4, hx, inv.4) ∙ sym (ap (λ k. aabb_max_f32_at vs 0 k known.args.max_x0) hsuc)
+    , grind_qf only (he.4, l5, hy, inv.5) ∙ sym (ap (λ k. aabb_max_f32_at vs 1 k known.args.max_y0) hsuc)
+    , grind_qf only (he.5, l6, hz, inv.6) ∙ sym (ap (λ k. aabb_max_f32_at vs 2 k known.args.max_z0) hsuc)
+    )

@@ -1,0 +1,49 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌, ◌≤◌
+from std.Path use ◌≡◌
+from Rattle.assimp_opt.crate.given use
+    aabb_check_mesh_f32_opt-given, aabb_check_mesh_f32_sse_opt-given, aabb_check_mesh_f64_opt-given
+from Rattle.assimp_opt.specs use
+    aabb_max_f32_at, aabb_max_f64_at, aabb_min_f32_at, aabb_min_f64_at, lane_f32, lane_f64, neg
+
+abbrev pub aabb_check_mesh_f32_sse_opt {𝓁} : aabb_check_mesh_f32_sse_opt-given {𝓁, _}
+aabb_check_mesh_f32_sse_opt = record {
+    aabb_f32_sse = λ now.
+        (now.i ≤ now.n)
+        × (lane_f32 now.vmin 0 ≡ aabb_min_f32_at now.verts.now 0 now.i now.args.min_x0)
+        × (lane_f32 now.vmin 1 ≡ aabb_min_f32_at now.verts.now 1 now.i now.args.min_y0)
+        × (lane_f32 now.vmin 2 ≡ aabb_min_f32_at now.verts.now 2 now.i now.args.min_z0)
+        × (lane_f32 now.vmax 0 ≡ aabb_max_f32_at now.verts.now 0 now.i now.args.max_x0)
+        × (lane_f32 now.vmax 1 ≡ aabb_max_f32_at now.verts.now 1 now.i now.args.max_y0)
+        × (lane_f32 now.vmax 2 ≡ aabb_max_f32_at now.verts.now 2 now.i now.args.max_z0);
+    aabb_f32_sse-measure = λ now. now.n - now.i;
+}
+
+abbrev pub aabb_check_mesh_f32_opt {𝓁} : aabb_check_mesh_f32_opt-given {𝓁, _}
+aabb_check_mesh_f32_opt = record {
+    aabb_f32_opt = λ now.
+        (now.i ≤ now.n)
+        × (lane_f32 now.acc 0 ≡ aabb_min_f32_at now.verts.now 0 now.i now.args.min_x0)
+        × (lane_f32 now.acc 1 ≡ aabb_min_f32_at now.verts.now 1 now.i now.args.min_y0)
+        × (lane_f32 now.acc 2 ≡ aabb_min_f32_at now.verts.now 2 now.i now.args.min_z0)
+        × (neg (lane_f32 now.acc 4) ≡ aabb_max_f32_at now.verts.now 0 now.i now.args.max_x0)
+        × (neg (lane_f32 now.acc 5) ≡ aabb_max_f32_at now.verts.now 1 now.i now.args.max_y0)
+        × (neg (lane_f32 now.acc 6) ≡ aabb_max_f32_at now.verts.now 2 now.i now.args.max_z0);
+    aabb_f32_opt-measure = λ now. now.n - now.i;
+}
+
+abbrev pub aabb_check_mesh_f64_opt {𝓁} : aabb_check_mesh_f64_opt-given {𝓁, _}
+aabb_check_mesh_f64_opt = record {
+    aabb_f64_opt = λ now.
+        (now.i ≤ now.n)
+        × (lane_f64 now.vmin 0 ≡ aabb_min_f64_at now.verts.now 0 now.i now.args.min_x0)
+        × (lane_f64 now.vmin 1 ≡ aabb_min_f64_at now.verts.now 1 now.i now.args.min_y0)
+        × (lane_f64 now.vmin 2 ≡ aabb_min_f64_at now.verts.now 2 now.i now.args.min_z0)
+        × (lane_f64 now.vmax 0 ≡ aabb_max_f64_at now.verts.now 0 now.i now.args.max_x0)
+        × (lane_f64 now.vmax 1 ≡ aabb_max_f64_at now.verts.now 1 now.i now.args.max_y0)
+        × (lane_f64 now.vmax 2 ≡ aabb_max_f64_at now.verts.now 2 now.i now.args.max_z0);
+    aabb_f64_opt-measure = λ now. now.n - now.i;
+}
